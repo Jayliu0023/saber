@@ -12,8 +12,7 @@ permissions:
 jobs:
   ipa:
     if: github.repository == 'Jayliu0023/saber'
-    # Try the other standard runner architecture when a hosted queue times out.
-    runs-on: ${{ github.run_attempt == 1 && 'macos-15-intel' || 'macos-15' }}
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
