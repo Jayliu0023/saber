@@ -153,10 +153,19 @@ class EditorState extends State<Editor> {
         return LaserPointer.currentLaserPointer;
     }
   }();
+  Tool? _previousTool;
   Tool get currentTool => _currentTool;
   set currentTool(Tool tool) {
+    // A restored tool hasn't necessarily been selected via this setter.
+    if (tool is Eraser && _currentTool is! Eraser) {
+      _lastNonEraserTool = _currentTool;
+    }
+    if (_currentTool.toolId != tool.toolId &&
+        _currentTool != Tool.textEditing &&
+        tool != Tool.textEditing) {
+      _previousTool = _currentTool;
+    }
     _currentTool = tool;
-    if (tool is! Eraser) _lastNonEraserTool = tool;
     stows.lastTool.value = tool.toolId;
   }
 
@@ -763,6 +772,7 @@ class EditorState extends State<Editor> {
       return;
     }
     final page = coreInfo.pages[dragPageIndex!];
+    dragPageIndex = null;
     bool shouldSave = true;
     setState(() {
       if (currentTool is Pen) {
@@ -1488,7 +1498,10 @@ class EditorState extends State<Editor> {
         bottom: stows.editorToolbarAlignment.value != .up,
         child: Toolbar(
           readOnly: coreInfo.readOnly,
+          previousTool: _previousTool,
           setTool: (tool) {
+            // Finish the stroke with the same tool that started it.
+            if (dragPageIndex != null) return;
             if (tool is Eraser && currentTool is Eraser) {
               // setTool(Eraser) is a special case to toggle the eraser on/off
               tool = _lastNonEraserTool;

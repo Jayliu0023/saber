@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:collapsible/collapsible.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -35,6 +38,7 @@ class Toolbar extends StatefulWidget {
     required this.readOnly,
     required this.setTool,
     required this.currentTool,
+    this.previousTool,
     required this.setColor,
     required this.quillFocus,
     required this.textEditing,
@@ -57,6 +61,9 @@ class Toolbar extends StatefulWidget {
 
   final ValueChanged<Tool> setTool;
   final Tool currentTool;
+
+  /// The previous drawing tool in this editor, including its pen settings.
+  final Tool? previousTool;
   final ValueChanged<Color> setColor;
 
   final ValueNotifier<QuillStruct?> quillFocus;
@@ -89,6 +96,11 @@ class Toolbar extends StatefulWidget {
 }
 
 class _ToolbarState extends State<Toolbar> {
+  static final _pencilDoubleTaps = const EventChannel(
+    'com.adilhanney.saber/pencil_double_tap',
+  ).receiveBroadcastStream().cast<String>();
+  StreamSubscription<String>? _pencilSubscription;
+
   ValueNotifier<bool> showExportOptions = ValueNotifier(false);
   ValueNotifier<bool> showColorOptions = ValueNotifier(false);
   ValueNotifier<ToolOptions> toolOptionsType = ValueNotifier(ToolOptions.hide);
@@ -96,6 +108,9 @@ class _ToolbarState extends State<Toolbar> {
   @override
   void initState() {
     _assignKeybindings();
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      _pencilSubscription = _pencilDoubleTaps.listen(_onPencilDoubleTap);
+    }
 
     DynamicMaterialApp.addFullscreenListener(_setState);
 
@@ -103,6 +118,20 @@ class _ToolbarState extends State<Toolbar> {
   }
 
   void _setState() => setState(() {});
+
+  void _onPencilDoubleTap(String action) {
+    if (!mounted || widget.readOnly || widget.textEditing) return;
+    if (ModalRoute.isCurrentOf(context) != true) return;
+
+    switch (action) {
+      case 'switchEraser':
+        toggleEraser();
+      case 'switchPrevious':
+        toolOptionsType.value = .hide;
+        // Before a second tool has been used, toggle the eraser.
+        widget.setTool(widget.previousTool ?? Eraser());
+    }
+  }
 
   Keybinding? _ctrlF;
   Keybinding? _ctrlE;
@@ -564,6 +593,7 @@ class _ToolbarState extends State<Toolbar> {
 
   @override
   void dispose() {
+    _pencilSubscription?.cancel();
     DynamicMaterialApp.removeFullscreenListener(_setState);
     DynamicMaterialApp.setFullscreen(false, updateSystem: true);
 

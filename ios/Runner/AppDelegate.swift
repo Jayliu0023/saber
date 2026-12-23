@@ -28,3 +28,63 @@ import workmanager_apple
     AppDelegate.registerPlugins(with: engineBridge.pluginRegistry)
   }
 }
+
+@objc(SaberViewController)
+final class SaberViewController: FlutterViewController {
+  private let pencil = PencilDoubleTapHandler()
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    let channel = FlutterEventChannel(
+      name: "com.adilhanney.saber/pencil_double_tap", binaryMessenger: binaryMessenger
+    )
+    channel.setStreamHandler(pencil)
+    view.addInteraction(pencil.interaction)
+  }
+}
+
+private final class PencilDoubleTapHandler: NSObject, FlutterStreamHandler,
+  UIPencilInteractionDelegate
+{
+  let interaction = UIPencilInteraction()
+  private var send: FlutterEventSink?
+
+  override init() {
+    super.init()
+    interaction.delegate = self
+    interaction.isEnabled = false
+  }
+
+  func onListen(
+    withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink
+  ) -> FlutterError? {
+    send = events
+    interaction.isEnabled = true
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    interaction.isEnabled = false
+    send = nil
+    return nil
+  }
+
+  @available(iOS 17.5, *)
+  func pencilInteraction(
+    _ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap
+  ) {
+    handleDoubleTap()
+  }
+
+  func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+    handleDoubleTap()
+  }
+
+  private func handleDoubleTap() {
+    switch UIPencilInteraction.preferredTapAction {
+    case .switchEraser: send?("switchEraser")
+    case .switchPrevious: send?("switchPrevious")
+    default: break
+    }
+  }
+}
