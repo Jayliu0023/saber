@@ -12,7 +12,7 @@ permissions:
 jobs:
   ipa:
     if: github.repository == 'Jayliu0023/saber'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 45
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
