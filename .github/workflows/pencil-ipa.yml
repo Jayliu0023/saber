@@ -29,6 +29,9 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           git submodule update --init --depth 1 submodules/flutter
+          # Flutter infers its version from Git tags, which a shallow submodule can omit.
+          git -C submodules/flutter fetch --depth 1 origin tag 3.50.3
+          git -C submodules/flutter describe --tags --exact-match HEAD
           echo "$PWD/submodules/flutter/bin" >> "$GITHUB_PATH"
           submodules/flutter/bin/flutter --version
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-apple-ios
