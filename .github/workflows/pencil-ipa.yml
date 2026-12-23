@@ -1,0 +1,60 @@
+name: Build unsigned Saber Pencil IPA
+
+on:
+  push:
+    branches: [feat/apple-pencil-double-tap]
+    paths: [.github/workflows/pencil-ipa.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    if: github.repository == 'Jayliu0023/saber'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the pinned Flutter SDK and iOS toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          git submodule update --init --depth 1 submodules/flutter
+          echo "$PWD/submodules/flutter/bin" >> "$GITHUB_PATH"
+          submodules/flutter/bin/flutter --version
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-apple-ios
+
+      - name: Build a separate app for testing on iPad
+        run: |
+          sed -i '' 's/com\.adilhanney\.saber/com.jayliu0023.saber.pencil/g' ios/Runner.xcodeproj/project.pbxproj
+          plutil -replace CFBundleDisplayName -string "Saber Pencil" ios/Runner/Info.plist
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign --no-pub --dart-define=UPDATE_CHECK=false
+
+      - name: Package the device build for local signing
+        run: |
+          mkdir Payload
+          mv build/ios/iphoneos/Runner.app Payload/
+          app=Payload/Runner.app
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.jayliu0023.saber.pencil
+          test -x "$app/Runner"
+          test -f "$app/Frameworks/App.framework/App"
+          lipo "$app/Runner" -verify_arch arm64
+          zip -qry Saber-Pencil-unsigned.ipa Payload
+          unzip -tq Saber-Pencil-unsigned.ipa
+          shasum -a 256 Saber-Pencil-unsigned.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Saber-Pencil-unsigned
+          path: Saber-Pencil-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
